@@ -3,6 +3,7 @@ package pile.aspect.listen;
 import java.util.Comparator;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import pile.aspect.listen.RateLimitedValueListener.MultiEvent;
 import pile.aspect.transform.TransformValueEvent;
@@ -78,7 +79,7 @@ public interface ValueListener {
 			long coolDownTime, 
 			boolean startCoolingBefore,
 			Consumer<? super MultiEvent> run) {
-		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, startCoolingBefore, false, run);
+		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, startCoolingBefore, false, run, null);
 	}
 	/**
 	 * Make a {@link ValueListener} that runs its event handler code at a limited rate, accumulating
@@ -94,7 +95,26 @@ public interface ValueListener {
 			long coldStartTime, 
 			long coolDownTime, 
 			Consumer<? super MultiEvent> run) {
-		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, false, false, run);
+		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, false, false, run, null);
+	}
+	/**
+	 * Make a {@link ValueListener} that runs its event handler code at a limited rate, accumulating
+	 * the sources of events from which {@link ValueEvent}s were received in between runs.
+	 * @see RateLimitedValueListener
+	 * @param coldStartTime
+	 * @param coolDownTime
+	 * @param run
+	 * @param launchWrapper A decorator for handler 
+	 * Runnables that are about execute 
+	 * (usually on a different Thread)
+	 * @return
+	 */
+	public static RateLimitedValueListener rateLimited(
+			long coldStartTime, 
+			long coolDownTime, 
+			Consumer<? super MultiEvent> run,
+			Function<? super Runnable, ? extends Runnable> launchWrapper) {
+		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, false, false, run, launchWrapper);
 	}
 	/**
 	 * Make a {@link ValueListener} that runs its event handler code at a limited rate, ignoring
@@ -111,7 +131,7 @@ public interface ValueListener {
 			long coolDownTime, 
 			boolean startCoolingBefore,
 			Runnable run) {
-		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, startCoolingBefore, false, run);
+		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, startCoolingBefore, false, run, null);
 	}
 	/**
 	 * Make a {@link ValueListener} that runs its event handler code at a limited rate, ignoring
@@ -127,7 +147,7 @@ public interface ValueListener {
 			long coldStartTime, 
 			long coolDownTime, 
 			Runnable run) {
-		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, false, false, run);
+		return RateLimitedValueListener.wrap(coldStartTime, coolDownTime, false, false, run, null);
 	}
 	/**
 	 * Wrap a given ValueListener so that it runs its event handler code asynchronously

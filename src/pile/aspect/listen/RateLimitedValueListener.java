@@ -7,11 +7,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import pile.aspect.ReadValue;
 import pile.impl.MutRef;
 import pile.interop.exec.StandardExecutors;
+import pile.utils.Functional;
 
 /**
  * A {@link ValueListener} that runs the actual event handling at a limited rate,
@@ -192,12 +194,12 @@ public abstract class RateLimitedValueListener implements ValueListener{
 				System.out.println("what???");
 		if(enabled && wait>=0) {
 			MutRef<Future<?>> selfHolder = new MutRef<>();
-			scheduledRun = exec.schedule(()->this.runBody(false, selfHolder),
+			scheduledRun = exec.schedule(decorateForLaunch(()->this.runBody(false, selfHolder)),
 					wait, TimeUnit.MILLISECONDS);
 			selfHolder.set(scheduledRun);
 		}
 		else
-			runBody(true, null);
+			decorateForLaunch(()->runBody(true, null)).run();
 	}
 	private void runBody(boolean itt, ReadValue<Future<?>> selfHolder) {
 		Future<?> self=null;
@@ -279,6 +281,9 @@ public abstract class RateLimitedValueListener implements ValueListener{
 	 * @param startCoolingBefore Whether the cool down period starts as soon as the handler starts running, or when it finishes.
 	 * @param allowParallel Whether another handler may be started while the last one is still running
 	 * @param run The actual handler 
+	 * @param launchWrapper A decorator for handler 
+	 * Runnables that are about execute 
+	 * (usually on a different Thread)
 	 * @return
 	 */
 	public static RateLimitedValueListener wrap(
@@ -286,17 +291,28 @@ public abstract class RateLimitedValueListener implements ValueListener{
 			long coolDownTime, 
 			boolean startCoolingBefore,
 			boolean allowParallel,
-			Consumer<? super MultiEvent> run) {
+			Consumer<? super MultiEvent> run,
+			Function<? super Runnable, ? extends Runnable> launchWrapper
+			) {
 		return new RateLimitedValueListener(
 				coldStartTime, coolDownTime, 
-				startCoolingBefore, allowParallel, true) {
+				startCoolingBefore, allowParallel, 
+				true) {
 			@Override
 			protected void doRun(MultiEvent e) throws InterruptedException {
 				run.accept(e);
 			}
+			@Override
+			protected Runnable decorateForLaunch(Runnable r) {
+				if(launchWrapper==null || launchWrapper==Functional.ID)
+					return r;
+				return launchWrapper.apply(r);
+			}
 		};
 	}
-	
+	protected Runnable decorateForLaunch(Runnable r) {
+		return r;
+	}
 	
 	/**
 	 * Make a {@link RateLimitedValueListener} from a {@link Runnable} handler. 
@@ -307,6 +323,9 @@ public abstract class RateLimitedValueListener implements ValueListener{
 	 * @param startCoolingBefore Whether the cool down period starts as soon as the handler starts running, or when it finishes.
 	 * @param allowParallel Whether another handler may be started while the last one is still running
 	 * @param run The actual handler 
+	 * @param launchWrapper A decorator for handler 
+	 * Runnables that are about execute 
+	 * (usually on a different Thread)
 	 * @return
 	 */
 	public static RateLimitedValueListener wrap(
@@ -314,13 +333,22 @@ public abstract class RateLimitedValueListener implements ValueListener{
 			long coolDownTime, 
 			boolean startCoolingBefore,
 			boolean allowParallel,
-			Runnable run) {
+			Runnable run,
+			Function<? super Runnable, ? extends Runnable> launchWrapper
+
+			) {
 		return new RateLimitedValueListener(
 				coldStartTime, coolDownTime, 
 				startCoolingBefore, allowParallel, false) {
 			@Override
 			protected void doRun(MultiEvent e) throws InterruptedException {
 				run.run();
+			}
+			@Override
+			protected Runnable decorateForLaunch(Runnable r) {
+				if(launchWrapper==null || launchWrapper==Functional.ID)
+					return r;
+				return launchWrapper.apply(r);
 			}
 		};
 	}

@@ -48,7 +48,7 @@ public class RateLimitedTest {
 			}
 			long stop = System.currentTimeMillis();
 			System.out.println("Ran from "+start+" to "+stop);
-		});
+		}, null);
 		v1.addValueListener(ml);
 		v2.addValueListener(ml);
 		v2.set(v2.get()+1);

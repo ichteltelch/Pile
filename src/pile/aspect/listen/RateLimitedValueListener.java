@@ -304,7 +304,7 @@ public abstract class RateLimitedValueListener implements ValueListener{
 			}
 			@Override
 			protected Runnable decorateForLaunch(Runnable r) {
-				if(launchWrapper==null || launchWrapper==Functional.ID)
+				if(launchWrapper==null || (Object)launchWrapper==(Object)Functional.ID)
 					return r;
 				return launchWrapper.apply(r);
 			}
@@ -346,7 +346,7 @@ public abstract class RateLimitedValueListener implements ValueListener{
 			}
 			@Override
 			protected Runnable decorateForLaunch(Runnable r) {
-				if(launchWrapper==null || launchWrapper==Functional.ID)
+				if(launchWrapper==null || (Object)launchWrapper==(Object)Functional.ID)
 					return r;
 				return launchWrapper.apply(r);
 			}

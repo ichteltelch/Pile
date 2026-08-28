@@ -566,10 +566,34 @@ HasInternalLock
 				if(amRunning) {
 					synchronized (informRunnerMutex) {
 						amRunning=false;
-//						assert someThreadIsWorkingInformQueue==Thread.currentThread();
-//						someThreadIsWorkingInformQueue=null;
+						//Reaching here still flagged as running means the queue was claimed by this
+						//frame and released by neither of the paths above. Release it, but only if it
+						//is still ours: the break at the end of the processing loop leaves amRunning
+						//set when the flag has been taken over, and clearing another thread's
+						//ownership would let two threads work the queue at once.
+						//No need to consult wasRunningOnEntry here as the other two releases do:
+						//amRunning is only ever set by the claim below the wait loop, which a
+						//re-entrant call never reaches, so a frame that gets this far owns the flag
+						//outright rather than borrowing it from an outer frame.
+						if(someThreadIsWorkingInformQueue==Thread.currentThread())
+							someThreadIsWorkingInformQueue=null;
+						else {
+							//Still marked as running, yet the queue is held by someone else or by
+							//nobody. Both are states this method is not supposed to be able to leave
+							//behind, and either one leaves the flag unreleasable by anyone but its
+							//holder, so record where it happened while the stack is still there.
+							Thread owner = someThreadIsWorkingInformQueue;
+							try {
+								throw new RuntimeException("Stack trace");
+							}catch(RuntimeException x) {
+								log.log(Level.WARNING, "Leaving the informQueue of "+avName+" while still marked"
+										+ " as working it, but it is held by "
+										+ (owner==null ? "nobody" : "thread "+owner.getName())
+										+ " rather than by this thread ("+Thread.currentThread().getName()+")", x);
+							}
+						}
 						WaitService.get().notifyAll(informRunnerMutex);
-					}	
+					}
 				}
 			}finally {
 				Recomputations.NOT_NOW.__decrementSuppressors();

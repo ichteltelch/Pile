@@ -443,6 +443,20 @@ HasInternalLock
 
 								if(someThreadIsWorkingInformQueue==null)
 									break;
+								//A thread that has terminated cannot still be working the queue: its frames
+								//are gone, so the reference it left behind will never be cleared by anyone
+								//and every later caller would wait here for good. Reclaiming it is safe --
+								//the field is only ever written under this monitor -- and the owner's name
+								//is worth logging, because it is the sole surviving evidence of which exit
+								//path released the queue without clearing the reference.
+								Thread deadOwner = someThreadIsWorkingInformQueue;
+								if(deadOwner!=null && !deadOwner.isAlive()) {
+									log.severe("The informQueue of "+avName+" was held by thread "
+											+deadOwner.getName()+", which terminated without releasing it. "
+											+"Reclaiming the queue; this is a bug in the release path, not in the caller.");
+									someThreadIsWorkingInformQueue=null;
+									break;
+								}
 								long timeElapsed=System.currentTimeMillis()-t0;
 
 								if(timeElapsed>backOffTime & didntWarnYet) {

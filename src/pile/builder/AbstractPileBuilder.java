@@ -636,10 +636,14 @@ implements IPileBuilder<Self, V, E>{
 		ReadListenDependency<? extends E> ub = ICorrigibleBuilder.getUpperBound(value);
 		ReadListenDependency<? extends E> lb = ICorrigibleBuilder.getLowerBound(value);
 		boolean ug = unfullfilledGuard;
-		if(ub!=null)
+		if(ub!=null) {
 			value.addDependency(ub);
-		if(lb!=null)
+			value.setDependencyEssential(true, ub);
+		}
+		if(lb!=null) {
 			value.addDependency(lb);
+			value.setDependencyEssential(true, lb);
+		}
 		V value = this.value;
 		//String name = this.name;
 		Function<? super Recomputation<E>, ? extends Runnable> combi;

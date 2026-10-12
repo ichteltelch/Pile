@@ -2916,6 +2916,10 @@ implements Pile<E>, HasAssociations.Mixin
 			//			ListenValue.DEFER.__incrementSuppressors();
 			boolean bv;
 			boolean needDeepRevalidate;
+			// The dependers are told outside the mutex: a depender for which this was the
+			// last invalid dependency starts its pending recomputation in response, and a
+			// recomputation must not run while this value's mutex is held.
+			Depender[] nowValidFor = null;
 			synchronized (mutex) {
 				bv=valid;
 
@@ -2924,17 +2928,14 @@ implements Pile<E>, HasAssociations.Mixin
 					if(validity!=null && !Boolean.TRUE.equals(validity.getAsync()))
 						synchronized(trace) {System.out.println(trace);}
 				}
-				if(bv) {
-					if(dependOnThis==null || dependOnThis.isEmpty()) {
-						;
-					}else {
-						for(WeakIdentityCleanup<Depender> dd: dependOnThis) {
-							Depender d =dd.get();
-							if(d!=null)
-								d.__dependencyIsNowValid(this);
-						}
+				if(bv && dependOnThis!=null && !dependOnThis.isEmpty()) {
+					nowValidFor = new Depender[dependOnThis.size()];
+					int n=0;
+					for(WeakIdentityCleanup<Depender> dd: dependOnThis) {
+						Depender d =dd.get();
+						if(d!=null)
+							nowValidFor[n++]=d;
 					}
-				}else{
 				}
 				synchronized (invalidDependenciesMutex) {
 					needDeepRevalidate = valid && (
@@ -2943,7 +2944,18 @@ implements Pile<E>, HasAssociations.Mixin
 							(changingDependencies!=null && !changingDependencies.isEmpty())
 							)
 							;
-				}	
+				}
+			}
+			if(nowValidFor!=null) {
+				for(Depender d: nowValidFor) {
+					if(d==null)
+						break;
+					try {
+						d.__dependencyIsNowValid(this);
+					}catch(RuntimeException|Error e) {
+						log.log(Level.SEVERE, "Error informing of dependency validity", e);
+					}
+				}
 			}
 			//		if(!needDeepRevalidate)
 			__thisNeedsDeepRevalidate(needDeepRevalidate);
@@ -3521,11 +3533,25 @@ implements Pile<E>, HasAssociations.Mixin
 	}
 	@Override
 	public void __dependencyIsNowValid(Dependency d) {
-		synchronized (invalidDependenciesMutex) {
-			if(invalidDependencies!=null)
-				invalidDependencies.remove(d);
+		// A dependency that was recorded as invalid when it was added, but was never
+		// seen in a transaction by this value (it became valid between the check in
+		// addDependency and the registration as its depender), is reported only
+		// through this method. If it was the last thing blocking a pending
+		// recomputation, that recomputation has to be started here; nobody else will.
+		boolean start;
+		synchronized (mutex) {
+			synchronized (invalidDependenciesMutex) {
+				if(invalidDependencies!=null)
+					invalidDependencies.remove(d);
+				start = !valid
+						&& recomputationTransactions>0
+						&& ongoingRecomputation==null
+						&& (invalidDependencies==null || invalidDependencies.isEmpty())
+						&& (changingDependencies==null || changingDependencies.isEmpty());
+			}
 		}
-
+		if(start)
+			__startPendingRecompute(false);
 	}
 
 

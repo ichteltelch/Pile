@@ -6,6 +6,8 @@ import java.util.function.Function;
 import java.util.prefs.Preferences;
 
 import pile.aspect.LastValueRememberer;
+import pile.aspect.suppress.Suppressor;
+import pile.impl.Hub;
 import pile.impl.Piles;
 import pile.interop.preferences.PrefInterop;
 import pile.interop.preferences.PrefInterop.NullBehavior;
@@ -33,7 +35,50 @@ public class PileFixTests {
 		Check.run("PB-33", PileFixTests::pb33_sequentialQueueWorkerThread);
 		Check.run("PB-31/32", PileFixTests::pb31_32_prefStoreNull);
 		Check.run("\\0 escape", PileFixTests::prefNulEscape);
+		Check.run("PB-42", PileFixTests::pb42_dependencyTurnedValidDuringAddDependency);
 		System.exit(Check.summary("PileFixTests"));
+	}
+
+	/**
+	 * PB-42: a dependency that becomes valid between {@code addDependency}'s validity check and
+	 * the registration as its depender is reported to the depender only through
+	 * {@code __dependencyIsNowValid}; that report has to start the depender's pending
+	 * recomputation, or nothing ever will. The window is forced single-threaded: the
+	 * dependency's {@code isValidAsync} makes it valid (inside an outer, non-invalidating
+	 * transaction) the first time it is asked and returns the old answer.
+	 */
+	static void pb42_dependencyTurnedValidDuringAddDependency() {
+		Check.section("PB-42 dependency turned valid during addDependency");
+		class TrickHub extends Hub {
+			Suppressor releaseOnFirstQuery;
+			TrickHub() { super(false); setName("D"); }
+			@Override
+			public boolean isValidAsync() {
+				boolean r = super.isValidAsync();
+				Suppressor s = releaseOnFirstQuery;
+				if(s!=null) {
+					releaseOnFirstQuery=null;
+					s.release();
+					setExplicitly("v2");
+				}
+				return r;
+			}
+		}
+		TrickHub d = new TrickHub();
+		d.get();
+		Hub h = new Hub(false);
+		h.setName("H");
+		h.get();
+		Suppressor outer = d.transaction(false);
+		Suppressor inner = d.transaction(true);
+		Check.that("D invalid inside the invalidating transaction", !d.isValid());
+		d.releaseOnFirstQuery = inner;
+		h.addDependency(d, true, true);
+		Check.that("D valid by the time H registered with it", d.isValid());
+		Check.that("H invalid with a pending recomputation", !h.isValid() && h._isRecomputationPendingOrOngoing());
+		outer.release();
+		Check.that("H recomputed when D's transaction closed", h.isValid());
+		Check.that("nothing left pending on H", !h._isRecomputationPendingOrOngoing());
 	}
 
 	/** PB-38: PileInt.add(readDep, const) must be op+const, not the constant. */

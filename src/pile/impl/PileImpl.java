@@ -554,6 +554,14 @@ implements Pile<E>, HasAssociations.Mixin
 					ongoingRecomputation=null;
 				}
 			}
+			// While the value is being transformed a recomputation could not deliver its
+			// result; endTransformTransaction() starts the pending one. (A recomputation that
+			// slips in between this test and the marking of a transform transaction is
+			// cancelled by beginTransformTransaction().)
+			if(!scout && transformTransactions>0) {
+				if(ET_TRACE && traceEnabledFor(this))trace("recomputation not started: being transformed");
+				return;
+			}
 			assert recomputationTransactions>=0;
 			if(recomputationTransactions==0) {
 				if(ET_TRACE && traceEnabledFor(this))trace("recomputation not started: not active");
@@ -3292,7 +3300,12 @@ implements Pile<E>, HasAssociations.Mixin
 	Set<TransactionTracker> _transactionReasons=DE?Collections.synchronizedSet(new HashSet<>()):null;
 
 
-	int transformTransactions;
+	/**
+	 * Number of open transform transactions. Written under the {@link #getTransformMutex()
+	 * transform mutex}; volatile because the start of a recomputation reads it without that
+	 * mutex (it holds {@link #mutex}, which is taken after the transform mutex elsewhere).
+	 */
+	volatile int transformTransactions;
 	Thread transformTransactionStarterThread;
 
 	@Override
@@ -3313,6 +3326,13 @@ implements Pile<E>, HasAssociations.Mixin
 				WaitService.get().notifyAll(getTransformMutex());
 			}
 		}
+		// A recomputation that is under way works on what the dependencies were before the
+		// transform, and it could not deliver its result while the transform lasts anyway. It
+		// is cancelled, together with any recomputation that is merely pending;
+		// endTransformTransaction() schedules a new one. This comes after the transform
+		// transaction has been marked, so that a recomputation finishing just now cannot
+		// deliver in between.
+		cancelPendingRecomputation(true);
 		//		synchronized (mutex) {
 		//			if(oldValid)
 		//				closeOldBrackets();

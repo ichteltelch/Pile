@@ -36,7 +36,84 @@ public class PileFixTests {
 		Check.run("PB-31/32", PileFixTests::pb31_32_prefStoreNull);
 		Check.run("\\0 escape", PileFixTests::prefNulEscape);
 		Check.run("PB-42", PileFixTests::pb42_dependencyTurnedValidDuringAddDependency);
+		Check.run("PB-43", PileFixTests::pb43_transformDuringRecomputation);
 		System.exit(Check.summary("PileFixTests"));
+	}
+
+	/**
+	 * PB-43: a transform that arrives while a value is being recomputed cancels that
+	 * recomputation, lets none start while the transform lasts, and has exactly one run after
+	 * it; a value that was explicitly invalidated stays as it is. Three timings: the
+	 * recomputation would finish while the value's transform transaction is open, the
+	 * transform is over almost at once, and the recomputation would outlast the transform.
+	 */
+	static void pb43_transformDuringRecomputation() {
+		Check.section("PB-43 transform during a recomputation");
+		long[][] timings = {{600, 250}, {20, 250}, {600, 1500}};
+		for(long[] timing: timings) {
+			final long handlerMs = timing[0], recoMs = timing[1];
+			String tag = "handler "+handlerMs+" ms, recomputation "+recoMs+" ms: ";
+			pile.impl.PileImpl<String> root = Piles.<String>compute(()->"root").name("root").build();
+			// the root only passes the transform on: a transaction of its own would be a change
+			// of a dependency to x and y, and that is what lifts an explicit invalidation
+			root._setTransformHandler((v, t)->pile.aspect.transform.TransformReaction.JUST_PROPAGATE_NO_TRANSACTION);
+			final java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger(),
+					interrupted = new java.util.concurrent.atomic.AtomicInteger(),
+					delivered = new java.util.concurrent.atomic.AtomicInteger();
+			final java.util.concurrent.atomic.AtomicBoolean transforming = new java.util.concurrent.atomic.AtomicBoolean(),
+					startedWhileTransforming = new java.util.concurrent.atomic.AtomicBoolean();
+			pile.impl.PileImpl<String> x = Piles.<String>compute((pile.aspect.recompute.Recomputation<String> reco)->{
+				int run = started.incrementAndGet();
+				if(transforming.get())
+					startedWhileTransforming.set(true);
+				try {
+					Thread.sleep(recoMs);
+				} catch (InterruptedException e) {
+					interrupted.incrementAndGet();
+					return;
+				}
+				if(reco.fulfill("x#"+run))
+					delivered.incrementAndGet();
+			}).delay(1).name("x").whenChanged(root);
+			x._setTransformHandler((v, t)->{
+				try { Thread.sleep(handlerMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+				return pile.aspect.transform.TransformReaction.justPropagateWithTransaction();
+			});
+			// explicitly invalidated: must not be recomputed by the transform
+			final java.util.concurrent.atomic.AtomicInteger yStarted = new java.util.concurrent.atomic.AtomicInteger();
+			pile.impl.PileImpl<String> y = Piles.<String>compute(()->{
+				yStarted.incrementAndGet();
+				return "y";
+			}).name("y").whenChanged(root);
+			y._setTransformHandler((v, t)->pile.aspect.transform.TransformReaction.JUST_PROPAGATE_NO_TRANSACTION);
+			try {
+				root.get();
+				y.get();
+				y.permaInvalidate();
+				int yBefore = yStarted.get();
+				Check.that(tag+"the explicitly invalidated value is invalid before the transform", !y.isValid());
+				x.autoValidate();
+				for(int i=0; i<100 && started.get()==0; ++i)
+					Thread.sleep(10);
+				Check.that(tag+"the recomputation is under way before the transform", started.get()==1 && !x.isValid());
+				transforming.set(true);
+				root.transform("T", null);
+				transforming.set(false);
+				for(int i=0; i<300 && !x.isValid(); ++i)
+					Thread.sleep(10);
+				Check.that(tag+"the value is valid after the transform", x.isValid());
+				Check.eq(tag+"the recomputation under way was cancelled", 1, interrupted.get());
+				Check.that(tag+"no recomputation was started during the transform", !startedWhileTransforming.get());
+				Check.eq(tag+"exactly one recomputation ran after the transform", 2, started.get());
+				Check.eq(tag+"and it delivered", 1, delivered.get());
+				Check.eq(tag+"its value", "x#2", x.get());
+				Check.that(tag+"nothing left pending", !x._isRecomputationPendingOrOngoing());
+				Check.that(tag+"the explicitly invalidated value is still invalid", !y.isValid());
+				Check.eq(tag+"and was not recomputed", yBefore, yStarted.get());
+			} catch (InterruptedException e) {
+				Check.that(tag+"not interrupted", false);
+			}
+		}
 	}
 
 	/**

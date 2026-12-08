@@ -476,6 +476,40 @@ public interface ValueBracket<E, O> {
 		return StrongDependencyBracket.create(false, extract, recompute, (Depender) null, ds);
 	}
 
+	/**
+	 * Factory method for making a {@link MultiDependencyBracket} that makes a single {@link Depender}
+	 * depend on all the {@link Dependency Dependencies} enumerated from the value.
+	 * When the value is replaced, only the difference is added and removed.
+	 * @param <V>
+	 * @param enumerate Is given the value and a {@link Consumer}, and must hand that
+	 * {@link Consumer} every {@link Dependency} that should be depended on because of this value.
+	 * @param d0
+	 * @return
+	 */
+	public static <V> ValueOnlyBracket<V> multiDependencyBracket(
+			BiConsumer<? super V, ? super Consumer<? super Dependency>> enumerate,
+			Depender d0
+			){
+		return MultiDependencyBracket.create(false, enumerate, true, d0, (Depender[])null);
+	}
+	/**
+	 * Factory method for making a {@link MultiDependencyBracket} that makes multiple {@link Depender}s
+	 * depend on all the {@link Dependency Dependencies} enumerated from the value.
+	 * When the value is replaced, only the difference is added and removed.
+	 * @param <V>
+	 * @param enumerate Is given the value and a {@link Consumer}, and must hand that
+	 * {@link Consumer} every {@link Dependency} that should be depended on because of this value.
+	 * @param recompute Whether adding and removing should count as a change for the {@link Depender}s
+	 * @param ds
+	 * @return
+	 */
+	public static <V> ValueOnlyBracket<V> multiDependencyBracket(
+			BiConsumer<? super V, ? super Consumer<? super Dependency>> enumerate, boolean recompute,
+			Depender... ds
+			){
+		return MultiDependencyBracket.create(false, enumerate, recompute, (Depender) null, ds);
+	}
+
 
 	/**
 	 * Factory method for making a {@link WeakDependencyBracket} that makes a single {@link Depender}

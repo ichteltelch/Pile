@@ -14,6 +14,7 @@ Up: [aspect index](../_index.md) · [overview](../../../overview.md).
 ## Dependency brackets (pull a value into a dependency graph while held)
 - [`DependerBracket`](DependerBracket.md) — opens an edge **value-derived depender → fixed dependencies** for the value's lifetime; defers the wiring when the owner holds its lock (avoids lock-ordering deadlock).
 - [`StrongDependencyBracket`](StrongDependencyBracket.md) — the mirror (**fixed dependers → value-derived dependency**), holding the dependers by **strong** refs (pins them in memory); never obsolete.
+- [`MultiDependencyBracket`](MultiDependencyBracket.md) — **fixed dependers → any number of dependencies enumerated from the value**; on a new value only the difference is added and removed; closing removes nothing; one bracket object can serve several holders.
 - [`WeakDependencyBracket`](WeakDependencyBracket.md) — like `StrongDependencyBracket` but holds the dependers **weakly** (they may be GC'd); self-retires once no live depender remains.
 
 ## Decorators

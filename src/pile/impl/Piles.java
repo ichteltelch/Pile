@@ -45,6 +45,7 @@ import pile.specialized_String.ConstantString;
 import pile.specialized_String.IndependentString;
 import pile.specialized_String.PileString;
 import pile.specialized_String.PileStringImpl;
+import pile.specialized_String.ConstantSealString;
 import pile.specialized_String.SealString;
 import pile.specialized_String.combinations.LastValueRemembererString;
 import pile.specialized_String.combinations.ReadListenDependencyString;
@@ -53,6 +54,7 @@ import pile.specialized_bool.IndependentBool;
 import pile.specialized_bool.PileBool;
 import pile.specialized_bool.PileBool.BoolAggregator;
 import pile.specialized_bool.PileBoolImpl;
+import pile.specialized_bool.ConstantSealBool;
 import pile.specialized_bool.SealBool;
 import pile.specialized_bool.combinations.LastValueRemembererBool;
 import pile.specialized_bool.combinations.ReadDependencyBool;
@@ -61,12 +63,14 @@ import pile.specialized_double.ConstantDouble;
 import pile.specialized_double.IndependentDouble;
 import pile.specialized_double.PileDouble;
 import pile.specialized_double.PileDoubleImpl;
+import pile.specialized_double.ConstantSealDouble;
 import pile.specialized_double.SealDouble;
 import pile.specialized_double.combinations.LastValueRemembererDouble;
 import pile.specialized_int.ConstantInt;
 import pile.specialized_int.IndependentInt;
 import pile.specialized_int.PileInt;
 import pile.specialized_int.PileIntImpl;
+import pile.specialized_int.ConstantSealInt;
 import pile.specialized_int.SealInt;
 import pile.specialized_int.combinations.LastValueRemembererInt;
 import pile.utils.Functional;
@@ -144,10 +148,7 @@ public class Piles {
 	 * @return
 	 */
 	public static <E> SealPile<E> sealedConstant(E value){
-		SealPile<E> ret = new SealPile<E>();
-		ret.set(value);
-		ret.seal();
-		return ret;
+		return new ConstantSealPile<E>(value);
 	}
 	/**  @see #constant(Object) */
 	public static ConstantBool constant(Boolean value){
@@ -158,10 +159,7 @@ public class Piles {
 	}
 	/**  @see #sealedConstant(Object) */
 	public static SealBool sealedConstant(Boolean value){
-		SealBool ret = new SealBool();
-		ret.set(value);
-		ret.seal();
-		return ret;
+		return new ConstantSealBool(value);
 	}
 	/**  @see #constant(Object) */
 	public static ConstantDouble constant(Double value){
@@ -169,10 +167,7 @@ public class Piles {
 	}
 	/**  @see #sealedConstant(Object) */
 	public static SealDouble sealedConstant(Double value){
-		SealDouble ret = new SealDouble();
-		ret.set(value);
-		ret.seal();
-		return ret;
+		return new ConstantSealDouble(value);
 	}
 	/**  @see #constant(Object) */
 	public static ConstantInt constant(Integer value){
@@ -180,10 +175,7 @@ public class Piles {
 	}
 	/**  @see #sealedConstant(Object) */
 	public static SealInt sealedConstant(Integer value){
-		SealInt ret = new SealInt();
-		ret.set(value);
-		ret.seal();
-		return ret;
+		return new ConstantSealInt(value);
 	}
 	/**  @see #constant(Object) */
 	public static ConstantString constant(String value){
@@ -191,10 +183,7 @@ public class Piles {
 	}
 	/**  @see #sealedConstant(Object) */
 	public static SealString sealedConstant(String value){
-		SealString ret = new SealString();
-		ret.set(value);
-		ret.seal();
-		return ret;
+		return new ConstantSealString(value);
 	}
 
 	/**

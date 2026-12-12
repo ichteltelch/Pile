@@ -13,6 +13,7 @@ Up: [overview](../../overview.md). Model behind recompute/transactions: [concept
 ## General-purpose reactive values
 - [`PileImpl`](PileImpl.md) — the default full [`Pile`](../aspect/combinations/Pile.md): recomputation, dynamic dependencies, transactions, transform, brackets. ~3,600 lines.
 - [`SealPile`](SealPile.md) — `PileImpl` + `Sealable` (the only sealable Pile): overrides every structural mutator to throw when sealed, routes `set` through the interceptor, and bypasses the seal via a privileged `WriteDepender` proxy.
+- [`ConstantSealPile`](ConstantSealPile.md) — a `SealPile` sealed with its constructor's value for good, keeping no listeners (its value never changes); what `Piles.sealedConstant` makes. The typed counterparts (`ConstantSealBool`, …) are documented there too.
 - [`Constant`](Constant.md) — never-changing value: always valid, never fires, silently ignores writes. **Standalone** — implements `ReadWriteListenDependency` directly (extends nothing).
 - [`Independent`](Independent.md) — always-valid, no-dependency, non-recomputing leaf; `Sealable`; canonical impl of correctors, remember-last-value, brackets. Stays valid during a transaction (unlike `PileImpl`).
 

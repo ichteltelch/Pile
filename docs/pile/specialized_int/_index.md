@@ -16,6 +16,7 @@ Confirmed structurally identical to the bool family: it **has both `MutInt` and 
 |---|---|---|
 | `PileIntImpl` | [`PileImpl`](../impl/PileImpl.md) | default full reactive integer; implements `PileInt`. |
 | `SealInt` | `SealPile<Integer>` | the sealable integer; the value type every redirecting operator factory on `PileInt` hands back. |
+| `ConstantSealInt` | `SealInt` | a `SealInt` sealed with its constructor's value for good, keeping no listeners; what `Piles.sealedConstant(Integer)` makes. See [`ConstantSealPile`](../impl/ConstantSealPile.md). |
 | `ConstantInt` | `Constant` | never-changing integer; always valid, silently ignores writes. |
 | `IndependentInt` | `Independent` | always-valid, non-recomputing leaf integer. |
 | `MutInt` | *(none)* | bare mutable `int` box (field `val`); **not a graph node**. Implements `JustReadValueInt` + `IntSupplier`; the only place `getAsInt()` lives (returns the raw `int`). Analogue of `MutBool`/`MutRef`. |

@@ -16,7 +16,7 @@ Up: [impl index](../_index.md) *(pending)* · [overview](../../../overview.md). 
 - `TRUE`, `FALSE`, `NULL`, `EMPTY_STRING` — shared constant reactive values (`ConstantBool`/`Constant`/`ConstantString`).
 - `NULL_D`/`ZERO_D`/`ONE_D`/`POSITIVE_INFINITY_D`/`NEGATIVE_INFINITY_D`, `NULL_B`, `NULL_I`/`ZERO_I`/`ONE_I`/`MIN_VALUE_I`/`MAX_VALUE_I` — common typed constants.
 - `CONST_INVALID` / `constInvalid` — a permanently-invalid sealed value (and `makeNewConstInvalid` to mint a fresh one).
-- `SEALED_NULL` / `sealedNull` — a sealed value permanently holding `null`.
+- `SEALED_NULL` / `sealedNull` — the one sealed value permanently holding `null`, shared by everything that needs one. It is a [`ConstantSealPile`](../ConstantSealPile.md) and keeps no listeners.
 - `FULFILL_INVALID`, `FULFILL_NULL` — sentinel `Runnable`s returned from staged recomputation to fulfill invalid / null (consumed by `AbstractPileBuilder`).
 - `RESTORE_OLD_VALUE` — reified `Recomputation::restoreOldValue` to use as a recompute that keeps the prior value.
 - `and/and2/and3/andNn`Aggregator, `or/or2/or3/orNn`Aggregator — `BoolAggregator` monoids backing `aggregate(...)` for the boolean reductions (see aggregations).
@@ -25,7 +25,7 @@ Up: [impl index](../_index.md) *(pending)* · [overview](../../../overview.md). 
 - `constNull` — the `NULL` constant cast to `E`.
 - `constant(E)` / `constant(Boolean|Double|Integer|String)` — make an immutable `Constant`/`ConstantBool`/… holding the value.
 - `getConstant(boolean)` — return the shared `TRUE`/`FALSE` singleton (no allocation).
-- `sealedConstant(E)` / `sealedConstant(Boolean|Double|Integer|String)` — a sealed `SealPile` constant; **caveat:** opening a transaction on it makes it invalid for the transaction's duration (unlike a true `Constant`).
+- `sealedConstant(E)` / `sealedConstant(Boolean|Double|Integer|String)` — a sealed `SealPile` constant: a [`ConstantSealPile`](../ConstantSealPile.md) or its typed counterpart, which keeps no listeners because it never changes; **caveat:** opening a transaction on it makes it invalid for the transaction's duration (unlike a true `Constant`).
 
 ## Mutable-value & builder factories
 - `init(E)` / `init(Boolean|Integer|Double|String)` — start a `PileBuilder` seeded with an initial value (numeric/bool/string variants preconfigure natural ordering for bounds).

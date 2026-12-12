@@ -18,6 +18,7 @@ In the bool family each `*Bool` extends the generic impl directly (`SealBool ext
 |---|---|---|---|
 | `PileStringImpl` | `PileComparableImpl<String>` | [`PileImpl`](../impl/PileImpl.md) | the default full reactive string; implements `PileString`. |
 | `SealString` | `SealComparable<String>` | `SealPile` | sealable reactive string; the type `Piles.concatStrings`/`nullableWrapper`/`readOnlyWrapper` hand back. |
+| `ConstantSealString` | `SealString` | `SealPile` | a `SealString` sealed with its constructor's value for good, keeping no listeners; what `Piles.sealedConstant(String)` makes. See [`ConstantSealPile`](../impl/ConstantSealPile.md). |
 | `ConstantString` | `ConstantComparable<String>` | `Constant` | never-changing string; `setNull()` is a no-op returning `this` (silent-ignore idiom). |
 | `IndependentString` | `IndependentComparable<String>` | `Independent` | always-valid, non-recomputing leaf; typed `setName`/`setNull`. |
 | `PileString` (interface) | `ReadWriteListenDependencyString`, `PileComparable<String>` | `Pile` | capstone interface; static factory/wrapper hub. |

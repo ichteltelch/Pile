@@ -26,6 +26,7 @@ The default boolean operators (e.g. `not()`) are declared once on the combinatio
 |---|---|---|
 | [`PileBoolImpl`](PileBoolImpl.md) | [`PileImpl`](../impl/PileImpl.md) | the default full reactive boolean (recompute, deps, transactions); implements [`PileBool`](PileBool.md). Covered by `PileBool.md`. |
 | [`SealBool`](SealBool.md) | [`SealPile`](../impl/SealPile.md) | the sealable boolean; the type `PileBool.not(…)` returns (writing the result writes the inverse back). |
+| `ConstantSealBool` | [`SealBool`](SealBool.md) | a `SealBool` sealed with its constructor's value for good, keeping no listeners; what `Piles.sealedConstant(Boolean)` makes. See [`ConstantSealPile`](../impl/ConstantSealPile.md). |
 | [`ConstantBool`](ConstantBool.md) | [`Constant`](../impl/Constant.md) | never-changing boolean; always valid, silently ignores writes; `not()` returns a `Constant` (`threeWay(FALSE,TRUE,NULL_B)`). |
 | [`IndependentBool`](IndependentBool.md) | [`Independent`](../impl/Independent.md) | always-valid, non-recomputing leaf boolean; `setNull`/`setName` typed; memoizes `not()`. |
 | [`MutBool`](MutBool.md) | *(none — see below)* | a plain mutable `boolean` box; **not a graph node**. |

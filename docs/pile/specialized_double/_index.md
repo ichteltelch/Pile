@@ -23,6 +23,7 @@ Everything else maps 1:1 to bool: `ConstantDouble`/`IndependentDouble`/`SealDoub
 |---|---|---|
 | `PileDoubleImpl` | [`PileImpl`](../impl/PileImpl.md)`<Double>` | default full reactive double; implements [`PileDouble`](PileDouble.md). |
 | `SealDouble` | [`SealPile`](../impl/SealPile.md)`<Double>` | sealable double; the type every redirecting double operator (`negativeRW`, `plus`, `mapToDouble`, …) hands back. |
+| `ConstantSealDouble` | `SealDouble` | a `SealDouble` sealed with its constructor's value for good, keeping no listeners; what `Piles.sealedConstant(Double)` makes. See [`ConstantSealPile`](../impl/ConstantSealPile.md). |
 | `ConstantDouble` | `Constant<Double>` | never-changing double; always valid, silently ignores writes. |
 | `IndependentDouble` | `Independent<Double>` | always-valid non-recomputing leaf double; what `PrefInterop.doublePreference` vends. |
 | `MutDouble` | *(none)* | bare mutable `double` box (`val`), `JustReadValueDouble` + `DoubleSupplier`; **not** a graph node. Adds `getAsDouble()`, `sqrt()`, `set(double)`. |

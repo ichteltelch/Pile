@@ -37,7 +37,94 @@ public class PileFixTests {
 		Check.run("\\0 escape", PileFixTests::prefNulEscape);
 		Check.run("PB-42", PileFixTests::pb42_dependencyTurnedValidDuringAddDependency);
 		Check.run("PB-43", PileFixTests::pb43_transformDuringRecomputation);
+		Check.run("sealed constants", PileFixTests::sealedConstantsKeepNoListeners);
 		System.exit(Check.summary("PileFixTests"));
+	}
+
+	/**
+	 * Register a listener, and a weak one, that both refer to a fresh object.
+	 * @return a weak reference to that object; nothing else of this method's refers to it
+	 * once it has returned
+	 */
+	static java.lang.ref.WeakReference<Object> listenWithPayload(pile.aspect.listen.ListenValue v) {
+		Object payload = new Object();
+		v.addValueListener(e->payload.hashCode());
+		v.addWeakValueListener(e->payload.hashCode());
+		return new java.lang.ref.WeakReference<>(payload);
+	}
+	/** The listener manager that a value has allocated for itself, or null if it has none. */
+	static Object ownListenerManager(Object value) throws Exception {
+		for(Class<?> c = value.getClass(); c!=null; c = c.getSuperclass()) {
+			try {
+				java.lang.reflect.Field f = c.getDeclaredField("listeners");
+				f.setAccessible(true);
+				return f.get(value);
+			}catch(NoSuchFieldException x) {
+				// declared further up
+			}
+		}
+		throw new IllegalStateException("no field for the listener manager");
+	}
+	static boolean collected(java.lang.ref.WeakReference<?> ref) throws InterruptedException {
+		for(int k=0; k<20 && ref.get()!=null; ++k) {
+			System.gc();
+			Thread.sleep(50);
+		}
+		return ref.get()==null;
+	}
+
+	/**
+	 * A sealed constant never changes, so it keeps no listeners: one that is registered with
+	 * it is not held, and what it refers to can be collected although the constant lives on.
+	 * An ordinary value does hold its listeners; that is the control. Apart from that a
+	 * constant is a sealed value like any other, and other values can depend on it.
+	 */
+	static void sealedConstantsKeepNoListeners() throws Exception {
+		Check.section("sealed constants keep no listeners");
+		pile.impl.SealPile<String> nul = Piles.sealedNull();
+		Check.that("sealedNull is the one shared constant", nul==Piles.SEALED_NULL);
+		Check.eq("which holds null", null, nul.get());
+		Check.that("and is valid", nul.isValid());
+
+		pile.impl.SealPile<Object> o = Piles.sealedConstant((Object)"value");
+		pile.specialized_bool.SealBool b = Piles.sealedConstant(Boolean.TRUE);
+		SealDouble d = Piles.sealedConstant(Double.valueOf(2.5));
+		SealInt i = Piles.sealedConstant(Integer.valueOf(7));
+		pile.specialized_String.SealString s = Piles.sealedConstant("text");
+		Check.eq("generic constant", "value", o.get());
+		Check.eq("boolean constant", Boolean.TRUE, b.get());
+		Check.eq("double constant", 2.5, d.get());
+		Check.eq("int constant", 7, i.get());
+		Check.eq("string constant", "text", s.get());
+
+		pile.impl.SealPile<?>[] all = {nul, o, b, d, i, s};
+		String[] names = {"null", "generic", "boolean", "double", "int", "string"};
+		for(int k=0; k<all.length; ++k) {
+			pile.impl.SealPile<?> p = all[k];
+			Check.that(names[k]+": sealed", p.isSealed());
+			pile.aspect.listen.ValueListener l = e->{};
+			p.addValueListener(l);
+			Check.that(names[k]+": a listener is not kept", !p.hasValueListener(l));
+			Check.that(names[k]+": what a listener refers to is collected while the constant lives", collected(listenWithPayload(p)));
+			p.removeValueListener(l);
+			p.fireValueChange();
+			Check.that(names[k]+": its listener manager is the one that does nothing", p._getListenerManager()==pile.aspect.listen.NopListenerManager.INSTANCE);
+			Check.that(names[k]+": and none of its own was allocated", ownListenerManager(p)==null);
+		}
+		// the control: an ordinary value keeps its listener, and what it refers to, alive
+		IndependentInt x = Piles.independent(5).build();
+		pile.aspect.listen.ValueListener kept = e->{};
+		x.addValueListener(kept);
+		Check.that("control: an ordinary value keeps a listener", x.hasValueListener(kept));
+		java.lang.ref.WeakReference<Object> onOrdinary = listenWithPayload(x);
+		Check.that("control: and what it refers to stays alive", !collected(onOrdinary));
+
+		// still usable as a dependency, and still sealed
+		SealInt sum = PileInt.add(x, i);
+		Check.eq("a value can depend on a constant: 5+7", 12, sum.get());
+		x.set(10);
+		Check.eq("and follows its other operand: 10+7", 17, sum.get());
+		Check.throwsX("a constant cannot be set", IllegalStateException.class, ()->i.set(8));
 	}
 
 	/**

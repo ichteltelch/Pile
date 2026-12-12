@@ -8,6 +8,7 @@ Up: [aspect index](../_index.md) · [overview](../../../overview.md). Rate-limit
 
 ## Core
 - [`ListenValue`](ListenValue.md) — the aspect for observable values: add/remove `ValueListener`s, fire changes, the nested `Managed`/`ListenerManager`, and the `DEFER` (≡ `Recomputations.NOT_NOW`) listener-deferral.
+- [`NopListenerManager`](NopListenerManager.md) — the shared `ListenerManager` that keeps no listeners and fires nothing; the listener manager of values that never change.
 - [`ValueListener`](ValueListener.md) — the observer callback (functional `valueChanged(ValueEvent)`); carries a priority and wrapper factories (weak/rate-limited/prio/async/queued). **Gotcha: the event `e` may be `null`** (`runImmediately`).
 - [`ValueEvent`](ValueEvent.md) — the change event handed to a listener; carries the changed value as its `source` (no old/new value). `TransformValueEvent` subclass marks transform-origin events.
 

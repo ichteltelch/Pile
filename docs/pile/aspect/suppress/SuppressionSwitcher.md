@@ -57,9 +57,13 @@ The combined setters. `setSuppressed(boolean newState)` (no items) clears the it
 
 `suppress` and the item-swap setters create the **new** `Suppressor`(s) first, and only then `release` the previous `current`. This is deliberate: it keeps the suppressed behavior continuously suppressed across a set-change, with no momentary gap where the value could (e.g.) auto-recompute. The class Javadoc states this ("released after the new `Suppressor`s have been created", , , …).
 
-### The held `Suppressor` is always `wrapWeak`-ed
+### The held `Suppressor` is not `wrapWeak`-ed
 
-`suppress` wraps every freshly created suppressor in `.wrapWeak`. So if the `SuppressionSwitcher` itself is dropped without releasing, the suppression is released on GC rather than leaking forever — the standard GC safety-net (see [`Suppressor.md`](Suppressor.md) § GC-tied release). Note this is the **no-warning** `wrapWeak`, so a forgotten switcher releases silently.
+`suppress` keeps the suppressor it creates as it is. The switcher releases it itself, so the GC safety-net of `wrapWeak` (see [`Suppressor.md`](Suppressor.md) § GC-tied release) has nothing to add here, and it does harm: the net works by a request that is held strongly until the wrapper has become weakly reachable, and that request refers to the wrapped suppressor. A switcher usually belongs to the same structure as the values it suppresses, so those values lead back to the switcher and to the wrapper it would hold. The wrapper would then be reachable from the suppressor it wraps, could never become weakly reachable, and the request would keep the whole structure alive.
+
+The rule behind it: **a weak wrapper must not be reachable from the suppressor it wraps**, at least not once the structure that stores it should be garbage. Otherwise it can never do its work.
+
+What follows for the user: a switcher that is dropped while it suppresses leaves its values suppressed. That only matters if the values outlive the switcher; then stop suppressing (`setSuppressed(false)`) before dropping it.
 
 ### `current` is never null; it starts at `NOP`
 
@@ -72,8 +76,8 @@ The combined setters. `setSuppressed(boolean newState)` (no items) clears the it
 ### Empty / singleton fast paths in `suppress`
 
 - empty or null items → just `current.release` (nothing to suppress).
-- exactly one item → `method.apply(item).wrapWeak`.
-- many items → `Suppressor.many(method, suppressThese).wrapWeak` (one composite handle releasing all).
+- exactly one item → `method.apply(item)`.
+- many items → `Suppressor.many(method, suppressThese)` (one composite handle releasing all).
 
 ## Caveats & gotchas
 
@@ -101,7 +105,7 @@ The combined setters. `setSuppressed(boolean newState)` (no items) clears the it
 
 ## Related
 
-- [`Suppressor`](Suppressor.md) — the handle this class holds/releases (`many`, `wrapWeak`, `NOP` all used here).
+- [`Suppressor`](Suppressor.md) — the handle this class holds/releases (`many` and `NOP` are used here; `wrapWeak` deliberately is not).
 - [`ReactiveSuppressionSwitcher`](ReactiveSuppressionSwitcher.md) — the reactive (boolean-driven) sibling; built via `makeReactiveSwitcher`.
 - [`AutoValidationSuppressible`](../AutoValidationSuppressible.md) — the most common source of a switcher (`makeSwitcher` → this class).
 - [`LastValueRememberSuppressible`](../LastValueRememberSuppressible.md) — another aspect that hands out a switcher.

@@ -237,16 +237,23 @@ public class SuppressionSwitcher<E> {
 	
 	/**
 	 * Adjust the suppression status.
+	 * <p>
+	 * The {@link Suppressor} is kept as it is, not wrapped by {@link Suppressor#wrapWeak()}:
+	 * this switcher releases it itself. A switcher typically belongs to the same structure
+	 * as the objects it suppresses, so those objects lead back to it; a weak wrapper kept
+	 * here would be reachable from the {@link Suppressor} it wraps, and the request to
+	 * release the {@link Suppressor} when the wrapper is given up, which refers to the
+	 * {@link Suppressor}, would keep the wrapper and the whole structure alive.
 	 */
 	private void suppress() {
 		if(suppressThese==null || suppressThese.isEmpty())
 			current.release();
 		else if(suppressThese.size()==1) {
-			Suppressor ns = method.apply(suppressThese.iterator().next()).wrapWeak();
+			Suppressor ns = method.apply(suppressThese.iterator().next());
 			current.release();
 			current=ns;
 		}else {
-			Suppressor ns = Suppressor.many(method, suppressThese).wrapWeak();
+			Suppressor ns = Suppressor.many(method, suppressThese);
 			current.release();
 			current=ns;
 		}
